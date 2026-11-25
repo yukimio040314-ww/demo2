@@ -359,7 +359,7 @@ onMounted(async () => { await load(); if (!isManageMode.value) await Promise.all
                 {{ topic.label }}<em>{{ topic.mentions }}</em>
               </span>
             </div>
-            <small class="rv-insight-note">按固定关键词从评价原文聚类，命中条数可点开原文核对</small>
+            <small class="rv-insight-note">按固定关键词从评价原文聚类，数字是命中条数；悬停标签可看原文摘录</small>
           </div>
 
           <div v-if="reviewPages > 1" class="rv-pager">
