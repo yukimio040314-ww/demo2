@@ -1,0 +1,84 @@
+server:
+  port: ${SERVER_PORT:8084}
+  compression:
+    # 接口返回多为 JSON，开启后能明显压缩列表与详情响应体
+    enabled: true
+    mime-types: application/json,text/html,text/css,application/javascript,text/plain
+    min-response-size: 1024
+
+spring:
+  application:
+    name: llm-agent-smart-mall
+  # 以下数据库口令默认值仅限本地演示，生产必须启用 prod profile 并由环境变量注入
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:mall}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+  jackson:
+    default-property-inclusion: non_null
+    time-zone: Asia/Shanghai
+
+
+mybatis-plus:
+  mapper-locations: classpath:/mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+mall:
+  jwt:
+    # 仅限本地演示；生产 profile 会校验该值已由 JWT_SECRET 覆盖且长度不少于 32 字符
+    secret: ${JWT_SECRET:change-this-secret-to-at-least-32-characters}
+    expire-seconds: ${JWT_EXPIRE_SECONDS:86400}
+  cache:
+    product:
+      warm-up: ${PRODUCT_CACHE_WARM_UP:true}
+  rocketmq:
+    enabled: ${ROCKETMQ_ENABLED:false}
+    name-server: ${ROCKETMQ_NAME_SERVER:localhost:9876}
+    transaction-topic: ${ROCKETMQ_TRANSACTION_TOPIC:mall-order-transaction}
+    compensation-delay-ms: ${ROCKETMQ_COMPENSATION_DELAY_MS:300000}
+    compensation-lookback-hours: ${ROCKETMQ_COMPENSATION_LOOKBACK_HOURS:24}
+  ai:
+    enabled: ${AI_ENABLED:false}
+    api-key: ${DEEPSEEK_API_KEY:}
+    base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+    model: ${DEEPSEEK_MODEL:deepseek-chat}
+    temperature: ${DEEPSEEK_TEMPERATURE:0.3}
+    timeout-seconds: ${DEEPSEEK_TIMEOUT_SECONDS:20}
+    conversation-turns: ${AI_CONVERSATION_TURNS:6}
+    # 单用户每分钟最多提问次数，超限返回 429
+    rate-limit-per-minute: ${AI_RATE_LIMIT_PER_MINUTE:30}
+    nl-search:
+      # 自然语言解析的模型超时预算，超时即降级为规则解析
+      timeout-ms: ${NL_SEARCH_TIMEOUT_MS:800}
+      # 同一句解析结果的缓存时长（分钟）
+      cache-minutes: ${NL_SEARCH_CACHE_MINUTES:10}
+  payment:
+    # 仅限本地演示；为空时仅演示支付可用、回调接口返回 503，生产 profile 强制要求注入
+    callback-secret: ${PAYMENT_CALLBACK_SECRET:}
+    # 回调时间戳允许偏差（秒），nonce 防重放窗口为其两倍
+    callback-tolerance-seconds: ${PAYMENT_CALLBACK_TOLERANCE_SECONDS:300}
+    # 模拟支付开关：仅用于毕设演示，prod profile 默认关闭，开启会让买家免付款直接置为已支付
+    mock-enabled: ${PAYMENT_MOCK_ENABLED:true}
+  order:
+    unpaid-timeout-minutes: ${ORDER_UNPAID_TIMEOUT_MINUTES:30}
+    close-scan-delay-ms: ${ORDER_CLOSE_SCAN_DELAY_MS:60000}
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAME_SERVER:localhost:9876}
+  producer:
+    group: ${ROCKETMQ_PRODUCER_GROUP:mall-order-tx-producer}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

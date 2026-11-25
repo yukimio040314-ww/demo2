@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<title>智能商城 · 品牌标识说明</title>
+<style>
+  :root { --ink:#16181d; --ink-2:#4a5058; --ink-3:#6b7280; --ink-4:#9aa1ac; --line:#ebedf0; --bg:#f4f5f7; --brand:#d92b2b; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:40px 24px 64px; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; font-size:14px; line-height:1.6; }
+  .wrap { max-width: 940px; margin: 0 auto; }
+  h1 { font-size:24px; letter-spacing:-.02em; margin:0 0 6px; }
+  .sub { color:var(--ink-3); font-size:13px; margin-bottom:26px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; margin-bottom:16px; overflow:hidden; }
+  .card-head { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:10px; }
+  .card-head b { font-size:15px; }
+  .card-head span { color:var(--ink-4); font-size:12px; }
+  .card-body { padding:24px 20px; }
+  .hero-mark { display:flex; align-items:center; gap:28px; flex-wrap:wrap; }
+  .hero-mark .caption { max-width:440px; color:var(--ink-2); font-size:13px; }
+  .hero-mark .caption b { color:var(--ink); }
+  .ladder { display:flex; align-items:flex-end; gap:34px; flex-wrap:wrap; }
+  .ladder figure { margin:0; text-align:center; }
+  .ladder figcaption { margin-top:8px; color:var(--ink-4); font-size:11px; }
+  .variants { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .swatch { display:flex; align-items:center; justify-content:center; gap:16px; min-height:132px; border-radius:10px; border:1px solid var(--line); }
+  .swatch.light { background:#fff; }
+  .swatch.dark { background:#16181d; border-color:#16181d; }
+  .swatch small { color:var(--ink-4); font-size:11px; }
+  .swatch.dark small { color:#8b93ae; }
+  .mock { display:flex; align-items:center; gap:12px; padding:14px 18px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .mock .name b { display:block; font-size:17px; font-weight:700; }
+  .mock .name small { color:var(--ink-4); font-size:9px; letter-spacing:.16em; }
+  .tab { display:inline-flex; align-items:center; gap:8px; padding:7px 12px 7px 9px; border-radius:9px 9px 0 0; background:#fff; border:1px solid var(--line); border-bottom:0; }
+  .tab span { font-size:12px; color:var(--ink-2); }
+  .rules { display:grid; grid-template-columns:1fr 1fr; gap:10px 24px; color:var(--ink-2); font-size:13px; }
+  .rules div::before { content:"—"; margin-right:8px; color:var(--brand); }
+  @media (max-width:720px) { .variants,.rules { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>智能商城 · 品牌标识</h1>
+  <p class="sub">Spark Bag（会精选的购物袋）· 图形 + 文字组合使用，图形可独立作为站点图标</p>
+
+  <section class="card">
+    <div class="card-head"><b>主标识</b><span>tile 版本 · 红底圆角块 + 白色袋身</span></div>
+    <div class="card-body">
+      <div class="hero-mark">
+        <div id="hero"></div>
+        <div class="caption">
+          <b>袋身用梯形而不是矩形</b>，接近真实纸袋的形态；<b>提手是一条独立的弧线</b>，与袋口留出空隙，缩小到 16px 也不会糊成一团；
+          <b>袋中央镂空的四角星芒</b>代表 AI 从海量商品里挑出这一件——购物袋说明"这是商城"，星芒说明"这是会挑的商城"。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><b>尺寸阶梯</b><span>验证小尺寸可读性</span></div>
+    <div class="card-body">
+      <div class="ladder" id="ladder"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><b>两种版本</b><span>彩色块用于界面（含深色底），线性版用于浅底单色场景</span></div>
+    <div class="card-body">
+      <div class="variants">
+        <div class="swatch light"><div id="vLight"></div><small>浅底 · plain 线性版</small></div>
+        <div class="swatch dark"><div id="vDark"></div><small>深底 · tile 彩色块</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><b>实际使用</b><span>页头组合与浏览器标签页效果</span></div>
+    <div class="card-body">
+      <div class="mock">
+        <div id="mHead"></div>
+        <div class="name"><b>智能商城</b><small>LLM AGENT MALL</small></div>
+      </div>
+      <div style="margin-top:18px">
+        <div class="tab"><div id="mFav"></div><span>智能商城 · 基于大语言模型 Agent 的智能商城</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><b>使用规则</b><span>避免破坏识别度</span></div>
+    <div class="card-body">
+      <div class="rules">
+        <div>图形四周留白不小于图形宽度的 1/4</div>
+        <div>最小使用尺寸：彩色块 24px，线性版 20px</div>
+        <div>不改变袋身与提手的相对比例</div>
+        <div>不添加描边、投影或第二个强调色</div>
+        <div>深色背景使用 tile 彩色块，不把红线版直接叠在深底</div>
+        <div>文字只搭配"智能商城"，不单独放大图形当标题</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const BODY = 'M15.1 20 H32.9 Q34.4 20 34.3 21.5 L33 36.2 A2.8 2.8 0 0 1 30.2 38.7 H17.8 A2.8 2.8 0 0 1 15 36.2 L13.7 21.5 Q13.6 20 15.1 20 Z'
+  const HANDLE = 'M16.6 20.5 C16.6 10.4 31.4 10.4 31.4 20.5'
+  const SPARK = 'M24 25 C24.75 27.5 25.45 28.2 27.9 29.2 C25.45 30.2 24.75 30.9 24 33.4 C23.25 30.9 22.55 30.2 20.1 29.2 C22.55 28.2 23.25 27.5 24 25 Z'
+
+  function svg(size, variant) {
+    const id = 'g' + Math.random().toString(36).slice(2, 7)
+    const defs = `<defs><linearGradient id="${id}" x1="9" y1="5" x2="39" y2="44" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F04A3F"/><stop offset="1" stop-color="#C01C1C"/></linearGradient></defs>`
+    const tile = `<rect x="1" y="1" width="46" height="46" rx="14" fill="url(#${id})"/>
+      <path d="${BODY}" fill="#fff"/>
+      <path d="${HANDLE}" stroke="#fff" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      <path d="${SPARK}" fill="url(#${id})"/>`
+    const plain = `<path d="${BODY}" fill="none" stroke="#D92B2B" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="${HANDLE}" stroke="#D92B2B" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+      <path d="${SPARK}" fill="#D92B2B"/>`
+    return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="智能商城">${variant === 'plain' ? '' : defs}${variant === 'plain' ? plain : tile}</svg>`
+  }
+
+  document.getElementById('hero').innerHTML = svg(104, 'tile')
+  document.getElementById('vLight').innerHTML = svg(64, 'plain')
+  document.getElementById('vDark').innerHTML = svg(64, 'tile')
+  document.getElementById('mHead').innerHTML = svg(40, 'tile')
+  document.getElementById('mFav').innerHTML = svg(16, 'tile')
+
+  document.getElementById('ladder').innerHTML = [64, 48, 32, 24, 16]
+    .map(s => `<figure>${svg(s, 'tile')}<figcaption>${s}px</figcaption></figure>`).join('')
+</script>
+</body>
+</html>

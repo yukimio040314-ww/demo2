@@ -1,0 +1,21 @@
+# 构建产物
+target/
+mcp-server/target/
+frontend/dist/
+frontend/node_modules/
+
+# 自动生成的类型声明（由 unplugin-vue-components 在构建时重建）
+frontend/components.d.ts
+
+# 编辑器与系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 日志与临时文件
+*.log
+/tmp/
+
+# 文档生成中间产物
+output/

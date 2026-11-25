@@ -1,0 +1,16 @@
+{
+  "_comment": "复制到 Claude Desktop 的 claude_desktop_config.json 或 Cursor 的 mcp.json 中，按需修改路径与令牌",
+  "mcpServers": {
+    "ai-mall": {
+      "command": "java",
+      "args": [
+        "-jar",
+        "F:/1.codex test/ai mall-pro/mcp-server/target/mall-mcp-server.jar"
+      ],
+      "env": {
+        "MALL_BASE_URL": "http://127.0.0.1:8084",
+        "MALL_TOKEN": ""
+      }
+    }
+  }
+}
