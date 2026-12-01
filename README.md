@@ -200,3 +200,4 @@ AI 事实护栏的边界：只校验能被结构化的量（金额、库存、�
 - JWT 登出会将当前令牌摘要写入 Redis 黑名单，过期时间与令牌剩余有效期一致；Redis 不可用时商品请求回源数据库，认证请求返回 503。
 
 Redis 默认连接 `localhost:6379`，可通过 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 和 `REDIS_DATABASE` 覆盖。
+"# demo2" 
