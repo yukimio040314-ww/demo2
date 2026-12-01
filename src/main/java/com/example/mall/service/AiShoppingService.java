@@ -108,36 +108,42 @@ public class AiShoppingService {
         AiAgentToolService.ToolContext context = toolService.collect(userId, message);
         KnowledgeService.SearchResult knowledge = knowledgeService.search(message, 3);
         String intent = context.intent();
+        // 知识库命中不必然优先：问句里有明确商品诉求时，命中往往只是"发货""退货"这类词撞上了条目，
+        // 不能让规则答案盖掉导购（"推荐发货快的耳机"就是这种）。命中但无商品诉求才走规则优先。
+        boolean ruleLed = knowledge.hit() && !IntentClassifier.wantsProduct(message);
+        KnowledgeService.SearchResult effective = ruleLed
+                ? knowledge : new KnowledgeService.SearchResult(List.of(), false);
         ShoppingPipeline.Outcome outcome;
         try {
-            if (knowledge.hit()) {
-                // 知识库命中时规则优先，不让导购链路用商品推荐盖掉规则答案
-                outcome = modelOrFallback(userId, sessionId, message, context, knowledge);
+            if (ruleLed) {
+                outcome = modelOrFallback(userId, sessionId, message, context, effective);
             } else if ("CHECKOUT".equals(intent) && !wantsBundle(message)) {
                 // 直接下单走带工具的模型 Agent，草稿必须由用户在前端确认；
                 // 但"搭配一套再下单"需要先检索与搭配，交给完整链路
-                outcome = modelOrFallback(userId, sessionId, message, context, knowledge);
+                outcome = modelOrFallback(userId, sessionId, message, context, effective);
             } else if ("ORDER_SERVICE".equals(intent) || "AFTER_SALE".equals(intent)) {
-                outcome = pipeline.service(message, intent, context.facts(), knowledge,
+                outcome = pipeline.service(message, intent, context.facts(), effective,
                         chatLanguageModel, servicePrompt);
             } else {
-                outcome = pipeline.shopping(userId, message, intent, knowledge,
+                outcome = pipeline.shopping(userId, message, intent, effective,
                         chatLanguageModel, comparePrompt);
             }
         } catch (RuntimeException exception) {
             log.warn("多 Agent 链路异常，退回单 Agent 兜底: {}", exception.getMessage());
-            Fallback fallback = fallback(userId, message, context, knowledge);
+            Fallback fallback = fallback(userId, message, context, effective);
             outcome = new ShoppingPipeline.Outcome(fallback.reply(), intent,
                     context.products().stream().map(Product::getId).toList(),
                     pipeline.serviceOnlyStages("链路异常，已退回单 Agent", "FALLBACK"),
-                    fallback.action(), true, List.of(), List.of(), knowledge.citations());
+                    fallback.action(), true, List.of(), false, List.of(), knowledge.citations());
         }
         behaviorService.record(userId, context.products().isEmpty() ? null : context.products().get(0).getId(),
                 "AI_QUERY", "{\"intent\":\"" + intent + "\"}");
         conversationService.append(userId, sessionId, message, outcome.reply());
         return new AiChatResponse(sessionId, outcome.reply(), outcome.intent(), outcome.productIds(),
-                outcome.factTrusted(), outcome.factIssues(), outcome.toolTrace(), outcome.action(),
-                outcome.citations(), outcome.stages());
+                outcome.factTrusted(), outcome.factIssues(), outcome.modelRejected(),
+                // 判断类措辞不阻断回答，但要让调用方看得见"这句是主观判断，不是参数结论"
+                factGuard.unverified(outcome.reply()),
+                outcome.toolTrace(), outcome.action(), outcome.citations(), outcome.stages());
     }
 
     /** 搭配类请求需要先检索再成单，不能直接落到单商品下单工具。 */
@@ -159,6 +165,7 @@ public class AiShoppingService {
         List<AgentToolStep> toolTrace = List.of();
         AgentActionView pending = null;
         String source = "RULE";
+        boolean rejected = false;
         if (chatLanguageModel != null) {
             LangChainShoppingTools tools = new LangChainShoppingTools(userId, productMapper, cartService,
                     orderService, productSpecService, actionService, checkoutService);
@@ -177,6 +184,7 @@ public class AiShoppingService {
                     reply = fallback.reply();
                     pending = fallback.action();
                     factTrusted = false;
+                    rejected = true;
                 }
             } catch (Exception exception) {
                 Fallback fallback = fallback(userId, message, context, knowledge);
@@ -194,7 +202,7 @@ public class AiShoppingService {
         List<AgentStageView> stages = pipeline.serviceOnlyStages(summary, source);
         return new ShoppingPipeline.Outcome(reply, context.intent(),
                 context.products().stream().map(Product::getId).toList(), stages, pending,
-                factTrusted, factIssues, toolTrace, knowledge.citations());
+                factTrusted, factIssues, rejected, toolTrace, knowledge.citations());
     }
 
     public List<Product> recommendations(Long userId) {

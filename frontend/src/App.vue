@@ -40,6 +40,7 @@ type AiMessage = {
   role: 'assistant' | 'user'; text: string; intent?: string; productIds?: number[]
   action?: AiAction; actionState?: 'pending' | 'done' | 'cancelled' | 'failed'; trace?: AiStep[]
   citations?: AiCitation[]; orderNo?: string; orderPaid?: boolean; stages?: AiStage[]
+  modelRejected?: boolean; unverifiedClaims?: string[]
 }
 const aiMessages = ref<AiMessage[]>([{ role: 'assistant', text: '你好，我是智能商城 Agent。可以帮你按预算选品、对比参数，也能直接帮你下单：说“把降噪耳机下单”或“结算购物车”，我会先生成订单草稿，你确认后才创建。' }])
 const aiLoading = ref(false)
@@ -103,6 +104,8 @@ async function askAi() {
       role: 'assistant', text: data?.reply || '我正在整理推荐，请稍后再试。', intent: data?.intent,
       productIds: data?.suggestedProductIds || [], trace: data?.toolTrace || [],
       citations: data?.citations || [], stages: data?.stages || [],
+      modelRejected: data?.modelRejected === true,
+      unverifiedClaims: data?.unverifiedClaims || [],
       action: data?.pendingAction || undefined, actionState: data?.pendingAction ? 'pending' : undefined
     })
   } catch (error: any) {
@@ -341,6 +344,12 @@ onUnmounted(() => window.removeEventListener('mall:open-ai', handleOpenAi))
           <div v-for="(message, index) in aiMessages" :key="index" :class="['ai-message', message.role]">
             <small v-if="message.intent" class="intent">{{ intentLabel[message.intent] || message.intent }}</small>
             <span>{{ message.text }}</span>
+            <small v-if="message.modelRejected" class="ai-flag">
+              模型回答未通过事实校验，已改用规则回答
+            </small>
+            <small v-else-if="message.unverifiedClaims?.length" class="ai-flag">
+              含主观判断（{{ message.unverifiedClaims.join('、') }}），参数请以上方规格表为准
+            </small>
             <div v-if="message.stages?.length" class="ai-stages">
               <span v-for="stage in message.stages" :key="stage.name"
                     :class="['ai-stage', { off: stage.skipped, model: stage.source === 'MODEL' }]"
@@ -544,6 +553,7 @@ onUnmounted(() => window.removeEventListener('mall:open-ai', handleOpenAi))
 .ai-messages { flex: 1; padding: 16px 14px; overflow-y: auto; background: var(--surface-2); }
 .ai-message { width: fit-content; max-width: 88%; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px 10px 10px 3px; background: var(--surface); box-shadow: var(--shadow-s); color: var(--ink-2); font-size: 13px; line-height: 1.65; white-space: pre-wrap; }
 .ai-message.user { margin-left: auto; background: var(--ai); color: #fff; border-radius: 10px 10px 3px 10px; white-space: normal; }
+.ai-flag { display: block; margin-top: 6px; color: var(--warn); font-size: 11px; }
 .intent { display: inline-block; margin-bottom: 6px; padding: 2px 6px; border-radius: var(--radius-xs); background: var(--ai-soft); color: var(--ai); font-size: 10px; }
 .suggested { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .suggested button { display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; border: 1px solid #dfe2fb; border-radius: var(--radius-s); background: var(--surface); color: var(--ai); font-size: 11px; cursor: pointer; }

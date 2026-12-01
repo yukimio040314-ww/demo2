@@ -50,9 +50,11 @@ public class ShoppingPipeline {
         this.factGuard = factGuard;
     }
 
+    /** @param modelRejected 模型给了答案但未通过事实校验、已被规则回复替换 */
     public record Outcome(String reply, String intent, List<Long> productIds, List<AgentStageView> stages,
                           AgentActionView action, boolean factTrusted, List<String> factIssues,
-                          List<AgentToolStep> toolTrace, List<KnowledgeCitation> citations) { }
+                          boolean modelRejected, List<AgentToolStep> toolTrace,
+                          List<KnowledgeCitation> citations) { }
 
     /**
      * 导购链路。信息不足时只跑需求理解并追问，不浪费一次检索和一次模型调用。
@@ -71,7 +73,7 @@ public class ShoppingPipeline {
             stages.add(AgentStageView.skipped(COMPARE, "比较决策"));
             stages.add(AgentStageView.skipped(SERVICE, "购物车与服务"));
             return new Outcome(clarifyReply(requirement), intent, List.of(), stages, null, true, List.of(),
-                    List.of(), knowledge.citations());
+                    false, List.of(), knowledge.citations());
         }
 
         long searchStart = System.currentTimeMillis();
@@ -85,7 +87,7 @@ public class ShoppingPipeline {
             stages.add(AgentStageView.skipped(COMPARE, "比较决策"));
             stages.add(AgentStageView.skipped(SERVICE, "购物车与服务"));
             return new Outcome(emptyReply(requirement), intent, List.of(), stages, null, true, List.of(),
-                    List.of(), knowledge.citations());
+                    false, List.of(), knowledge.citations());
         }
 
         long compareStart = System.currentTimeMillis();
@@ -120,7 +122,7 @@ public class ShoppingPipeline {
         String reply = composeReply(decision, bundle, draft);
         List<Long> ids = decision.ranking().stream().map(SearchAgent.Candidate::id).toList();
         return new Outcome(reply, intent, ids, stages, draft == null ? null : draft.action(), true,
-                List.of(), List.of(), knowledge.citations());
+                List.of(), decision.modelRejected(), List.of(), knowledge.citations());
     }
 
     /** 服务链路：订单/售后只跑第 4 个 Agent，其余阶段显式跳过。facts 由调用方采集后复用。 */
@@ -136,8 +138,8 @@ public class ShoppingPipeline {
         stages.add(new AgentStageView(SERVICE, "购物车与服务",
                 "已查询订单与售后事实" + (answer.modelUsed() ? " · 模型组织回答" : " · 模板回答"),
                 System.currentTimeMillis() - start, answer.modelUsed() ? "MODEL" : "RULE", false));
-        return new Outcome(answer.reply(), intent, List.of(), stages, null, true, List.of(), List.of(),
-                knowledge.citations());
+        return new Outcome(answer.reply(), intent, List.of(), stages, null, true, List.of(),
+                answer.modelRejected(), List.of(), knowledge.citations());
     }
 
     /** 只有服务阶段参与（下单工具链、平台规则问答）：其余三个阶段显式跳过。 */

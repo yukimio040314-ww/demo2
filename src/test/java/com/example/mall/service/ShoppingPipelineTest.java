@@ -118,7 +118,7 @@ class ShoppingPipelineTest {
     @Test
     void servicePathOnlyRunsFourthStage() {
         Mockito.when(serviceAgent.answer(anyString(), anyString(), anyString(), any(), any(), any(), any()))
-                .thenReturn(new ServiceAgent.Answer("我已为你查询最近订单：\n订单 A：待支付", false));
+                .thenReturn(new ServiceAgent.Answer("我已为你查询最近订单：\n订单 A：待支付", false, false));
 
         ShoppingPipeline.Outcome outcome = pipeline.service("我的订单到哪了", "ORDER_SERVICE",
                 "订单 A：待支付", knowledge, null, null);
@@ -136,7 +136,7 @@ class ShoppingPipelineTest {
                 new SearchAgent.Result(List.of(candidate), 1, "预算 ¥500 以内", false));
         Mockito.when(compareAgent.decide(anyString(), any(), any(), any(), any(), any()))
                 .thenReturn(new CompareAgent.Decision(candidate, List.of(candidate), "",
-                        "我建议优先看「X100 降噪耳机」（¥299.00）。", "次选贵 ¥50", false));
+                        "我建议优先看「X100 降噪耳机」（¥299.00）。", "次选贵 ¥50", false, false));
         if (withBundle) {
             Mockito.when(serviceAgent.bundle(any(), any())).thenReturn(new ServiceAgent.Bundle(
                     List.of(new ServiceAgent.BundleItem(1L, "X100 降噪耳机", new BigDecimal("299.00"), "主件")),

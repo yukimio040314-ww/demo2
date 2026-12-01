@@ -1,5 +1,6 @@
 package com.example.mall.service;
 
+import com.example.mall.entity.Product;
 import com.example.mall.vo.ProductCompareView;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import org.slf4j.Logger;
@@ -35,7 +36,7 @@ public class CompareAgent {
     }
 
     public record Decision(SearchAgent.Candidate best, List<SearchAgent.Candidate> ranking, String specTable,
-                           String narrative, String tradeoff, boolean modelUsed) { }
+                           String narrative, String tradeoff, boolean modelUsed, boolean modelRejected) { }
 
     public Decision decide(String message, RequirementAgent.Requirement requirement,
                            List<SearchAgent.Candidate> candidates, ChatLanguageModel model,
@@ -46,6 +47,7 @@ public class CompareAgent {
         String specTable = view == null ? "" : specService.describe(view);
         if (specTable == null) specTable = "";
         String facts = facts(ranking, specTable);
+        boolean rejected = false;
         if (model != null && promptTemplate != null && !promptTemplate.isBlank()) {
             try {
                 String prompt = promptTemplate
@@ -56,15 +58,17 @@ public class CompareAgent {
                 if (generated != null && !generated.isBlank()
                         && guard.check(generated, facts, message).isEmpty()) {
                     return new Decision(best, ranking, specTable, generated.trim(),
-                            tradeoff(ranking), true);
+                            tradeoff(ranking), true, false);
                 }
-                log.info("比较 Agent 输出未通过事实校验，改用模板");
+                // 模型给了答案但没过校验：这是"答错率"的真实信号，按 WARN 留痕并回传前端
+                log.warn("比较 Agent 输出未通过事实校验，改用模板: {}", generated);
+                rejected = true;
             } catch (Exception exception) {
                 log.warn("比较 Agent 模型调用失败，改用模板: {}", exception.getMessage());
             }
         }
         return new Decision(best, ranking, specTable, template(requirement, ranking, specDiff(best, ranking, view)),
-                tradeoff(ranking), false);
+                tradeoff(ranking), false, rejected);
     }
 
     /** 规则模板：预算贴合 + 评价 + 规格差异 + 与次选的价差，全部来自候选快照。 */
@@ -74,13 +78,22 @@ public class CompareAgent {
         StringBuilder text = new StringBuilder("我建议优先看「").append(best.name())
                 .append("」（¥").append(money(best.price())).append("，").append(best.reason()).append("）。");
         List<String> reasons = new ArrayList<>();
-        reasons.add(requirement.budgetMax() == null
-                ? "价格在你给的范围内"
-                : "¥" + money(best.price()) + " 没有超过预算 ¥" + money(requirement.budgetMax()));
+        // 只说用户真的给过的条件：没给预算就不能说"在你给的范围内"
+        if (requirement.budgetMax() != null) {
+            reasons.add("¥" + money(best.price()) + " 没有超过预算 ¥" + money(requirement.budgetMax()));
+        } else if (requirement.budgetMin() != null) {
+            reasons.add("¥" + money(best.price()) + " 在你给的 ¥" + money(requirement.budgetMin()) + " 以上");
+        } else if (ranking.size() > 1) {
+            reasons.add("在 " + ranking.size() + " 款候选里综合排序第一");
+        } else {
+            reasons.add("同类里当前只有这一款符合条件");
+        }
         if (best.reviewCount() > 0) reasons.add("已有 " + best.reviewCount() + " 条评价、平均 "
                 + best.rating().setScale(1, RoundingMode.HALF_UP) + " 分");
-        if (requirement.preferences() != null && !requirement.preferences().isEmpty()) {
-            reasons.add("描述里能对上「" + String.join("、", requirement.preferences()) + "」");
+        // 只列这款商品描述里真实出现的偏好词，不能把用户说的所有偏好都算成"对得上"
+        List<String> matched = matchedPreferences(best, requirement.preferences());
+        if (!matched.isEmpty()) {
+            reasons.add("描述里能对上「" + String.join("、", matched) + "」");
         }
         text.append("理由是：").append(String.join("；", reasons)).append("。");
         if (!spec.text().isBlank()) {
@@ -105,6 +118,16 @@ public class CompareAgent {
         return text.toString();
     }
 
+
+    /** 偏好词与商品文本的交集，顺序跟用户表述一致；用于避免"全命中"的假陈述。 */
+    private List<String> matchedPreferences(SearchAgent.Candidate candidate, List<String> preferences) {
+        if (preferences == null || preferences.isEmpty()) return List.of();
+        Product product = candidate.product();
+        String text = (product.getName() == null ? "" : product.getName())
+                + (product.getDescription() == null ? "" : product.getDescription())
+                + (product.getBrand() == null ? "" : product.getBrand());
+        return preferences.stream().filter(text::contains).toList();
+    }
 
     /** 取舍：只陈述可核对的事实（价差、评分差、库存），不做主观夸大。 */
     private String tradeoff(List<SearchAgent.Candidate> ranking) {

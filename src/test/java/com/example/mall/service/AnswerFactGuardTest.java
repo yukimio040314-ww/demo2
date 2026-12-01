@@ -61,6 +61,39 @@ class AnswerFactGuardTest {
     }
 
     @Test
+    void acceptsPriceTimesQuantity() {
+        // 299 × 3 = 897：合法合计，不能因为不在白名单里就把整段降级
+        assertTrue(guard.check("买三件降噪耳机共 897 元。", FACTS, "来三件").isEmpty());
+    }
+
+    @Test
+    void rejectsPriceBorrowedFromAnotherProduct() {
+        String twoProducts = FACTS + "\n商品ID=2，名称=咖啡机，价格=¥649.0，库存=8，销量=3";
+
+        // 649 确实在事实里（是咖啡机的价格），全局白名单会放行，必须靠归属校验抓出来
+        List<String> issues = guard.check("降噪耳机现在 ¥649，很划算。", twoProducts, "对比一下");
+
+        assertEquals(1, issues.size());
+        assertTrue(issues.get(0).contains("咖啡机"));
+        assertTrue(issues.get(0).contains("降噪耳机"));
+    }
+
+    @Test
+    void acceptsCorrectProductPrices() {
+        String twoProducts = FACTS + "\n商品ID=2，名称=咖啡机，价格=¥649.0，库存=8，销量=3";
+
+        assertTrue(guard.check("降噪耳机 ¥299，咖啡机 ¥649。", twoProducts, "对比一下").isEmpty());
+    }
+
+    @Test
+    void marksJudgementWordingWithoutBlocking() {
+        String reply = "这款更适合通勤，性价比最高。";
+
+        assertTrue(guard.check(reply, FACTS, "推荐耳机").isEmpty());
+        assertEquals(List.of("更适合", "性价比最高"), guard.unverified(reply));
+    }
+
+    @Test
     void blankReplyPasses() {
         assertTrue(guard.check("  ", FACTS, "推荐耳机").isEmpty());
     }

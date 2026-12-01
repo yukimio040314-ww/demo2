@@ -56,7 +56,8 @@ public class ServiceAgent {
 
     public record DraftResult(AgentActionView action, String type, String summary) { }
 
-    public record Answer(String reply, boolean modelUsed) { }
+    /** @param modelRejected 模型给了答案但未通过事实校验，已改用模板 */
+    public record Answer(String reply, boolean modelUsed, boolean modelRejected) { }
 
     /**
      * 搭配清单：主件 + 最多 2 件互补商品。优先同商家（少一次运费、少一个包裹），
@@ -98,12 +99,12 @@ public class ServiceAgent {
             }
             boolean sameSeller = Objects.equals(product.getSellerId(), best.product().getSellerId());
             items.add(new BundleItem(product.getId(), product.getName(), price,
-                    sameSeller ? "同商家可合并发货" : "同场景热销搭配"));
+                    sameSeller ? "同商家，可合并发货" : "其他商家，需单独发货"));
             total = total.add(price);
         }
         String reason = items.size() == 1
                 ? "同类里暂时没有更合适的搭配件，建议先只看主件。"
-                : "主件 + " + (items.size() - 1) + " 件互补商品"
+                : "主件 + " + (items.size() - 1) + " 件不同类目的搭配件"
                 + (requirement.budgetMax() == null ? "" : "，没有超过预算 ¥" + money(requirement.budgetMax()));
         return new Bundle(List.copyOf(items), total, reason);
     }
@@ -137,6 +138,7 @@ public class ServiceAgent {
     public Answer answer(String message, String intent, String facts, KnowledgeService.SearchResult knowledge,
                          ChatLanguageModel model, String promptTemplate, AnswerFactGuard guard) {
         String rule = knowledgeService.render(knowledge.citations());
+        boolean rejected = false;
         if (model != null && promptTemplate != null && !promptTemplate.isBlank()) {
             try {
                 String prompt = promptTemplate.replace("{{INTENT}}", intent)
@@ -145,14 +147,15 @@ public class ServiceAgent {
                 String generated = model.generate(prompt);
                 if (generated != null && !generated.isBlank()
                         && guard.check(generated, facts + "\n" + rule, message).isEmpty()) {
-                    return new Answer(generated.trim(), true);
+                    return new Answer(generated.trim(), true, false);
                 }
-                log.info("服务 Agent 输出未通过事实校验，改用模板");
+                log.warn("服务 Agent 输出未通过事实校验，改用模板: {}", generated);
+                rejected = true;
             } catch (Exception exception) {
                 log.warn("服务 Agent 模型调用失败，改用模板: {}", exception.getMessage());
             }
         }
-        return new Answer(template(intent, facts, rule), false);
+        return new Answer(template(intent, facts, rule), false, rejected);
     }
 
     private String template(String intent, String facts, String rule) {

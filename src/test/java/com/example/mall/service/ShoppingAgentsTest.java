@@ -103,6 +103,8 @@ class ShoppingAgentsTest {
                 result.candidates(), model, "需求={{REQUIREMENT}} 候选={{CANDIDATES}} 参数={{SPECS}}",
                 new AnswerFactGuard());
         assertFalse(decision.modelUsed());
+        // 被拦下的模型回答要能被上层看到，否则"模型答错率"永远统计不到
+        assertTrue(decision.modelRejected());
         assertFalse(decision.narrative().contains("9999"));
         assertTrue(decision.narrative().contains("299"));
     }
@@ -239,6 +241,38 @@ class ShoppingAgentsTest {
 
         assertFalse(decision.narrative().contains("水箱容量"));
         assertTrue(decision.narrative().contains("暂无可对比的结构化参数"));
+    }
+
+    @Test
+    void doesNotClaimBudgetWhenUserGaveNone() {
+        RequirementAgent.Requirement noBudget = new RequirementAgent.Requirement(null, null, "降噪耳机",
+                null, null, null, null, List.of(), null, false, false, false, false, false, true,
+                List.of(), null, "RULE");
+        SearchAgent.Result result = searchAgent.search(noBudget, 7L);
+
+        CompareAgent.Decision decision = compareAgent.decide("推荐个降噪耳机", noBudget,
+                result.candidates(), null, null, new AnswerFactGuard());
+
+        // 用户没说预算，就不能出现"在你给的范围内"或任何预算字样
+        assertFalse(decision.narrative().contains("在你给的范围内"));
+        assertFalse(decision.narrative().contains("预算"));
+        assertTrue(decision.narrative().contains("综合排序第一"));
+    }
+
+    @Test
+    void onlyNamesPreferencesThatActuallyMatch() {
+        rated.setDescription("X100 降噪耳机 支持主动降噪");
+        RequirementAgent.Requirement twoPrefs = new RequirementAgent.Requirement(null, new BigDecimal("500"),
+                "降噪耳机", null, null, "通勤", null, List.of("降噪", "续航"), null, false, false, false, false,
+                false, true, List.of(), null, "RULE");
+        SearchAgent.Result result = searchAgent.search(twoPrefs, 7L);
+
+        CompareAgent.Decision decision = compareAgent.decide("500 以内降噪续航耳机", twoPrefs,
+                result.candidates(), null, null, new AnswerFactGuard());
+
+        // 描述里只有"降噪"，不能把用户说的"续航"也算成对得上
+        assertTrue(decision.narrative().contains("描述里能对上「降噪」"));
+        assertFalse(decision.narrative().contains("续航"));
     }
 
     private Product product(Long id, String name, String price, int stock, int sales) {

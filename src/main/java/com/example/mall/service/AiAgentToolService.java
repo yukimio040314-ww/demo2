@@ -40,8 +40,6 @@ public class AiAgentToolService {
             "(\\d{1,7})\\s*(?:元|块)"
                     + "|(?:预算|不超过|低于|小于)\\s*(\\d{1,7})"
                     + "|(\\d{1,7})\\s*(?:以内|以下|左右)");
-    /** "帮我选两款 / 挑 2 个" 这类带数量词的取舍请求，本质是对比，不能落到普通导购。 */
-    private static final Pattern PICK_COUNT_PATTERN = Pattern.compile("选\\s*[两二三四2-4]\\s*[款项]");
     /**
      * 品类与强属性词表。检索和"从候选里定位下单商品"必须用同一份，否则会出现
      * 检索召回得到、下单却定位不到的口径漂移。
@@ -220,19 +218,9 @@ public class AiAgentToolService {
         return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
     }
 
+    /** 意图判定委托给 {@link IntentClassifier}：商品诉求优先于"发货/物流"这类弱记录词。 */
     private String detectIntent(String message) {
-        String text = message.toLowerCase(Locale.ROOT);
-        if (containsAny(text, "退款", "退货", "售后", "换货")) return "AFTER_SALE";
-        // 下单是唯一带写能力的意图，先于"订单查询"判定；但"怎么下单""下单规则"这类流程咨询不能当成下单指令
-        if (!containsAny(text, "规则", "怎么", "如何", "能不能", "可以吗", "支持", "流程")
-                && containsAny(text, "下单", "结算", "结账", "直接买", "帮我买", "拍下", "一键买")) {
-            return "CHECKOUT";
-        }
-        if (containsAny(text, "订单", "物流", "发货", "到哪", "收货")) return "ORDER_SERVICE";
-        if (containsAny(text, "比较", "对比", "区别", "哪个好", "怎么选", "选哪", "取舍", "二选一")) return "PRODUCT_COMPARE";
-        if (PICK_COUNT_PATTERN.matcher(text).find()) return "PRODUCT_COMPARE";
-        if (containsAny(text, "适合我", "猜你喜欢", "个性化", "根据我的")) return "PERSONAL_RECOMMENDATION";
-        return "SHOPPING_GUIDE";
+        return IntentClassifier.classify(message);
     }
 
     private BigDecimal extractBudget(String message) {
